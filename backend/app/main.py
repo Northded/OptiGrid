@@ -23,7 +23,6 @@ class Readiness(BaseModel):
 
 
 def database_ready() -> bool:
-    # libpq takes the connection parameters from the PG* environment variables.
     try:
         with psycopg.connect(connect_timeout=3, options="-c statement_timeout=2000") as db:
             return db.execute("SELECT 1").fetchone() == (1,)
