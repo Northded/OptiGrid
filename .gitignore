@@ -1,0 +1,27 @@
+# Local configuration
+.env
+.env.*
+!.env.example
+.DS_Store
+.idea/
+.vscode/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Web client
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Local recordings and calibration outputs
+*.bag
+*.bag.active
+/data/
+/artifacts/
+*.log
