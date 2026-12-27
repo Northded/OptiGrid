@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from . import auth
+from . import auth, cameras, sessions
 
 app = FastAPI(
     title="OptiGrid",
@@ -21,6 +21,8 @@ app = FastAPI(
 
 
 app.include_router(auth.router)
+app.include_router(sessions.router)
+app.include_router(cameras.router)
 
 
 @app.middleware("http")
