@@ -4,8 +4,12 @@ from tempfile import TemporaryFile
 from typing import Literal
 
 import psycopg
-from fastapi import FastAPI, Response, status
+from fastapi import FastAPI, Request, Response, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+
+from . import auth
 
 app = FastAPI(
     title="OptiGrid",
@@ -14,6 +18,35 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
     redoc_url=None,
 )
+
+
+app.include_router(auth.router)
+
+
+@app.middleware("http")
+async def protect_api(request: Request, call_next):
+    if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        origin = request.headers.get("origin")
+        if (origin and origin != str(request.base_url).rstrip("/")) or request.headers.get(
+            "sec-fetch-site"
+        ) in {"cross-site", "same-site"}:
+            return JSONResponse({"detail": "Недопустимый источник запроса."}, status_code=403)
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    message = "Проверьте данные запроса."
+    if request.url.path in {"/api/auth/login", "/api/auth/register"}:
+        message = "Проверьте адрес почты и длину пароля (от 12 до 128 символов)."
+    return JSONResponse({"detail": message}, status_code=422)
+
+
+@app.exception_handler(psycopg.OperationalError)
+async def database_error(request: Request, exc: psycopg.OperationalError):
+    return JSONResponse({"detail": "База данных временно недоступна."}, status_code=503)
 
 
 class Readiness(BaseModel):
@@ -53,7 +86,6 @@ def ready(response: Response) -> Readiness:
     available = database and storage
     if not available:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-    response.headers["Cache-Control"] = "no-store"
     return Readiness(
         status="ready" if available else "unavailable",
         database=database,
